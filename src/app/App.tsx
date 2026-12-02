@@ -8,6 +8,8 @@ import type { PatternName } from '../features/grid';
 import { MappingPanel, createAudioEngine, mapEvents } from '../features/mapping';
 import { RhythmPanel, gateNotes, stepDuration } from '../features/rhythm';
 import { RecordingPanel, appendFrame, createTake, exportPerformance, MAX_FRAMES } from '../features/recording';
+import { TemplateWorkbench } from '../features/template';
+import { buildDemoScenario } from '../features/template/model/demoScenario';
 import { useBand } from './useBand';
 import { useArchive } from './useArchive';
 import { useTransport } from './useTransport';
@@ -104,6 +106,21 @@ export function App() {
     band.updateDocument({ ...document, seed: [...grid] });
     band.updateGrid(grid, 0); band.setEvents([]); band.setNotes([]);
   }
+  function loadTemplateDemo() {
+    transport.stop();
+    const document = band.current.current.document;
+    const demo = buildDemoScenario(document.size);
+    const nextDocument: BandDocument = {
+      ...document,
+      seed: [...demo.grid],
+      locks: structuredClone(demo.locks),
+      rule: { ...document.rule, boundary: document.rule.boundary, template: structuredClone(demo.template) },
+    };
+    band.updateDocument(nextDocument);
+    band.updateGrid([...demo.grid], 0);
+    band.setEvents([]); band.setNotes([]);
+    archive.setStatus(`已载入「${demo.title}」：4 个观测锁定与一套方向模板，可旋转复验或自动求最少抽头。`);
+  }
   function paint(from: number, to: number, value: number) {
     const document = band.current.current.document;
     const grid = paintLine(band.current.current.grid, document.size, from, to, value);
@@ -125,6 +142,10 @@ export function App() {
       else { void enableSound().then(ok => { if (soundRef.current) audible.current = ok; }); }
     }}/>
     <div className="workspace"><GridPanel grid={band.grid} size={band.document.size} generation={band.generation} events={band.events} disabled={replaying} onPaint={paint} onPattern={pattern}/><aside><RulesPanel rule={band.document.rule} disabled={replaying} onChange={rule => band.updateDocument({ ...band.current.current.document, rule })}/><MappingPanel voices={band.document.voices} notes={band.notes} disabled={replaying} onChange={voices => band.updateDocument({ ...band.current.current.document, voices })}/></aside></div>
+    <TemplateWorkbench size={band.document.size} grid={band.grid} rule={band.document.rule} locks={band.document.locks ?? []} disabled={replaying}
+      onRuleChange={rule => band.updateDocument({ ...band.current.current.document, rule })}
+      onLocksChange={locks => band.updateDocument({ ...band.current.current.document, locks })}
+      onLoadDemo={loadTemplateDemo}/>
     <RhythmPanel rhythm={band.document.rhythm} voices={band.document.voices} generation={band.generation} disabled={replaying} onChange={rhythm => band.updateDocument({ ...band.current.current.document, rhythm })}/>
     <RecordingPanel takes={archive.takes} recording={recording} frameCount={frameCount} replaying={replaying} replayIndex={replayIndex} status={archive.status} onRecord={() => {
       if (take.current) finishRecording();

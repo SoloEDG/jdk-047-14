@@ -1,5 +1,17 @@
 import type { Evolution, Grid, Rule } from '../../../shared/types';
+import { normalizeTemplate } from '../../template/model/template';
+import { evolveTemplate } from '../../template/lib/evolveTemplate';
+
+/**
+ * 统一演化入口：
+ * - rule.template 存在且可归一化为模板时，走有向远邻加权和区间演化；
+ * - 否则走经典八邻域计数（B/S 集合），行为与历史版本完全一致，
+ *   旧演出帧（rule 中没有 template）的 outputHash 仍可逐代校验通过。
+ */
 export function evolve(grid: Grid, size: number, rule: Rule): Evolution {
+  if (normalizeTemplate(rule.template)) {
+    return evolveTemplate(grid, size, rule);
+  }
   const next = Array<number>(grid.length).fill(0);
   const events: Evolution['events'] = [];
   for (let y = 0; y < size; y++) {
